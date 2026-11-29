@@ -1,317 +1,392 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Jogo da Cobrinha</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AS CÉLULAS: A BASE DA VIDA - Maquete Escolar 3D</title>
+  
+  <!-- Tailwind CSS para estilização moderna e responsiva -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Fonte Inter & Patrick Hand (para toque de cartaz escolar) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
 
-<!-- ===================== CSS ===================== -->
-<style>
-:root{
-  --fundo:#3f8f4f;
-  --painel:#2f7a3f;
-  --texto:#f4fbef;
-  --maca:#d7263d;
-  --botao:#14532d;
-}
-*{box-sizing:border-box}
-body{
-  margin:0;min-height:100vh;background:var(--fundo);color:var(--texto);
-  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
-  display:flex;justify-content:center;padding:16px 12px 32px;
-  touch-action:manipulation;
-}
-.jogo{width:min(92vw,420px);text-align:center}
-h1{margin:4px 0 12px;font-size:1.6rem}
-.placar{display:flex;gap:10px;margin-bottom:12px}
-.placar div{flex:1;background:var(--painel);border-radius:10px;padding:6px 10px;font-size:.85rem}
-.placar b{display:block;font-size:1.4rem}
-.tabuleiro{position:relative}
-canvas{
-  width:100%;aspect-ratio:1;display:block;border-radius:12px;
-  border:4px solid #14532d;touch-action:none;
-}
-#aviso{
-  position:absolute;inset:4px;display:flex;align-items:center;justify-content:center;
-  padding:20px;border-radius:8px;background:rgba(20,83,45,.78);
-  font-size:1.3rem;font-weight:bold;line-height:1.4;
-}
-#aviso[hidden]{display:none}
-button{
-  font:inherit;color:var(--texto);background:var(--botao);border:0;
-  border-radius:12px;cursor:pointer;
-}
-button:active{filter:brightness(1.35)}
-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-button:disabled{opacity:.45;cursor:default}
-.acoes{display:flex;gap:10px;margin:14px 0}
-.acoes button{flex:1;padding:12px;font-size:1.05rem;font-weight:bold}
-#btnIniciar{background:var(--maca)}
-.direcionais{
-  display:grid;grid-template-columns:repeat(3,70px);grid-template-rows:repeat(2,64px);
-  gap:6px;justify-content:center;
-}
-.direcionais button{font-size:1.5rem}
-.cima{grid-column:2;grid-row:1}
-.esquerda{grid-column:1;grid-row:2}
-.baixo{grid-column:2;grid-row:2}
-.direita{grid-column:3;grid-row:2}
-</style>
+  <!-- Three.js & Addons via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', sans-serif;
+    }
+
+    h1, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+    }
+
+    /* Container do Canvas 3D */
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #e2e8f0 0%, #cbd5e1 65%, #94a3b8 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Etiquetas 3D (CSS2DRenderer) */
+    .cell-label {
+      background: rgba(255, 255, 255, 0.94);
+      color: #1e293b;
+      padding: 4px 9px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 2px solid #3b82f6;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      cursor: pointer;
+      pointer-events: auto;
+      user-select: none;
+      transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cell-label:hover, .cell-label.active {
+      transform: scale(1.12);
+      background: #1e293b;
+      color: #ffffff;
+      z-index: 50;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    }
+
+    .cell-label-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Placas de Título das Células na Maquete */
+    .maquette-title-plate {
+      background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+      border: 3px solid #0f172a;
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      color: #0f172a;
+      box-shadow: 0 6px 15px rgba(0,0,0,0.22);
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+
+    /* Barra de rolagem personalizada para o painel educativo */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Animação suave de entrada do cartão de detalhe */
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
 </head>
+<body class="flex flex-col lg:flex-row h-screen w-screen overflow-hidden text-slate-800">
 
-<!-- ===================== HTML ===================== -->
-<body>
-<main class="jogo">
-  <h1>Jogo da Cobrinha</h1>
+  <!-- ÁREA DA MAQUETE 3D INTERATIVA (ESQUERDA / TOPO) -->
+  <main class="relative w-full lg:w-[62%] xl:w-[65%] h-[52vh] lg:h-full flex-shrink-0">
+    <div id="canvas-container"></div>
 
-  <div class="placar">
-    <div>Pontos <b id="pontos">0</b></div>
-    <div>Recorde <b id="recorde">0</b></div>
-  </div>
+    <!-- Cabeçalho Flutuante da Maquete -->
+    <header class="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+      <div class="bg-white/95 backdrop-blur-md border-2 border-indigo-600 shadow-xl rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-500 flex items-center justify-center text-white text-xl shadow-md flex-shrink-0">
+          🔬
+        </div>
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 block">Maquete Escolar de Feira de Ciências</span>
+          <h1 class="text-base sm:text-xl font-bold text-slate-900 leading-tight">AS CÉLULAS: A BASE DA VIDA</h1>
+        </div>
+      </div>
 
-  <div class="tabuleiro">
-    <canvas id="tela" width="400" height="400"></canvas>
-    <div id="aviso">Toque em Iniciar para jogar</div>
-  </div>
+      <!-- Botão de Toggle das Etiquetas -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="toggle-labels-btn" onclick="toggleLabels()" class="bg-white/95 hover:bg-indigo-50 text-slate-800 border border-slate-300 shadow-lg rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-2 transition active:scale-95">
+          <span id="label-icon">🏷️</span>
+          <span id="label-btn-text">Ocultar Placas</span>
+        </button>
+      </div>
+    </header>
 
-  <div class="acoes">
-    <button id="btnIniciar">Iniciar</button>
-    <button id="btnReiniciar">Reiniciar</button>
-  </div>
+    <!-- Cartão Flutuante de Organela Selecionada (Aparece ao clicar no 3D ou na lista) -->
+    <div id="selected-organelle-card" class="hidden absolute bottom-16 left-3 right-3 sm:left-4 sm:right-auto sm:w-96 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border-2 border-indigo-500 p-4 z-30 animate-pop">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span id="card-color-badge" class="w-4 h-4 rounded-full border border-black/20 flex-shrink-0"></span>
+          <div>
+            <span id="card-cell-type" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Célula Animal</span>
+            <h3 id="card-title" class="text-base font-bold text-slate-900 mt-0.5">Núcleo Celular</h3>
+          </div>
+        </div>
+        <button onclick="closeOrganelleCard()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition" title="Fechar">
+          ✕
+        </button>
+      </div>
+      <p id="card-description" class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
+        Armazena o DNA e controla todas as atividades celulares.
+      </p>
+      <div id="card-extra-tag" class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] font-medium text-emerald-700 flex items-center gap-1.5">
+        <span>💡</span> <span id="card-extra-text">Presente tanto na célula animal quanto na vegetal.</span>
+      </div>
+    </div>
 
-  <div class="direcionais">
-    <button class="cima" data-dx="0" data-dy="-1" aria-label="Cima">▲</button>
-    <button class="esquerda" data-dx="-1" data-dy="0" aria-label="Esquerda">◀</button>
-    <button class="baixo" data-dx="0" data-dy="1" aria-label="Baixo">▼</button>
-    <button class="direita" data-dx="1" data-dy="0" aria-label="Direita">▶</button>
-  </div>
-</main>
+    <!-- Barra Inferior de Controles de Câmera -->
+    <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 z-20 pointer-events-none">
+      <div class="bg-slate-900/85 backdrop-blur-md p-1.5 rounded-2xl shadow-xl border border-white/15 flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 pointer-events-auto">
+        <button onclick="setCameraView('overview')" id="btn-view-overview" class="cam-btn bg-indigo-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition hover:bg-indigo-500 flex items-center gap-1.5">
+          <span>🏛️</span> Visão Geral
+        </button>
+        <button onclick="setCameraView('animal')" id="btn-view-animal" class="cam-btn bg-white/10 text-white hover:bg-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Célula Animal
+        </button>
+        <button onclick="setCameraView('vegetal')" id="btn-view-vegetal" class="cam-btn bg-white/10 text-white hover:bg-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Célula Vegetal
+        </button>
+        <button onclick="setCameraView('compare')" id="btn-view-compare" class="cam-btn bg-white/10 text-white hover:bg-white/20 px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+          <span>⚖️</span> Comparação
+        </button>
+      </div>
+    </div>
 
-<!-- ===================== JAVASCRIPT ===================== -->
-<script>
-const canvas = document.getElementById("tela");
-const ctx = canvas.getContext("2d");
-const elPontos = document.getElementById("pontos");
-const elRecorde = document.getElementById("recorde");
-const elAviso = document.getElementById("aviso");
-const btnIniciar = document.getElementById("btnIniciar");
-const btnReiniciar = document.getElementById("btnReiniciar");
+    <!-- Dica rápida de interação no canto -->
+    <div class="hidden sm:flex absolute top-20 left-4 bg-black/55 text-white/90 backdrop-blur-sm text-[11px] px-3 py-1.5 rounded-full items-center gap-2 pointer-events-none">
+      <span>🖱️ Arraste para girar • Scroll para zoom • Clique nas organelas</span>
+    </div>
+  </main>
 
-const COLUNAS = 20;          // tabuleiro de 20 x 20 casas
-const TAM = canvas.width / COLUNAS;
-const VELOCIDADE = 130;      // milissegundos entre cada passo
+  <!-- PAINEL EDUCATIVO LATERAL (DIREITA / BASE) -->
+  <aside class="w-full lg:w-[38%] xl:w-[35%] h-[48vh] lg:h-full bg-slate-50 border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col z-20 shadow-2xl">
+    
+    <!-- Navegação por Abas do Guia Escolar -->
+    <nav class="bg-white border-b border-slate-200 px-3 pt-3 pb-2 flex gap-1.5 overflow-x-auto flex-shrink-0">
+      <button onclick="switchTab('intro')" id="tab-intro" class="tab-btn flex-1 min-w-[95px] py-2 px-3 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition">
+        📖 O que são?
+      </button>
+      <button onclick="switchTab('animal')" id="tab-animal" class="tab-btn flex-1 min-w-[105px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition">
+        🧬 Célula Animal
+      </button>
+      <button onclick="switchTab('vegetal')" id="tab-vegetal" class="tab-btn flex-1 min-w-[105px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+        🌿 Célula Vegetal
+      </button>
+      <button onclick="switchTab('diff')" id="tab-diff" class="tab-btn flex-1 min-w-[95px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition">
+        ⚖️ Diferenças
+      </button>
+    </nav>
 
-let cobra, direcao, fila, maca, pontos, intervalo;
-let recorde = 0;
-let jogando = false;
+    <!-- Conteúdo Rolável das Abas -->
+    <div class="flex-1 overflow-y-auto p-4 sm:p-5 custom-scrollbar space-y-5">
 
-try { recorde = Number(localStorage.getItem("cobrinha-recorde")) || 0; } catch (e) {}
+      <!-- SEÇÃO 1: INTRODUÇÃO -->
+      <section id="content-intro" class="tab-content space-y-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center gap-2.5 mb-2">
+            <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-lg">1</span>
+            <h2 class="text-lg font-bold text-slate-900">O que são as células?</h2>
+          </div>
+          <p class="text-sm text-slate-700 leading-relaxed mb-3">
+            As <strong>células</strong> são as menores unidades estruturais e funcionais de todos os seres vivos. Elas funcionam como "tijolos microscópicos" altamente organizados que constroem e mantêm a vida.
+          </p>
+          <div class="bg-indigo-50/70 rounded-xl p-3.5 border border-indigo-100">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-800 mb-2">Funções Essenciais da Célula:</h3>
+            <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
+              <li class="flex items-center gap-2 bg-white p-2 rounded-lg border border-indigo-100/80">
+                <span>⚡</span> <span><strong>Produzir energia</strong> para o organismo</span>
+              </li>
+              <li class="flex items-center gap-2 bg-white p-2 rounded-lg border border-indigo-100/80">
+                <span>🍎</span> <span><strong>Obter e processar</strong> nutrientes</span>
+              </li>
+              <li class="flex items-center gap-2 bg-white p-2 rounded-lg border border-indigo-100/80">
+                <span>📈</span> <span><strong>Crescer</strong> e se desenvolver</span>
+              </li>
+              <li class="flex items-center gap-2 bg-white p-2 rounded-lg border border-indigo-100/80">
+                <span>🔄</span> <span><strong>Reproduzir-se</strong> (divisão celular)</span>
+              </li>
+              <li class="flex items-center gap-2 bg-white p-2 rounded-lg border border-indigo-100/80 sm:col-span-2">
+                <span>🧹</span> <span><strong>Eliminar resíduos</strong> e substâncias tóxicas</span>
+              </li>
+            </ul>
+          </div>
+        </div>
 
-/* ---------- Preparação e controle da partida ---------- */
+        <!-- Unicelulares vs Multicelulares -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl p-4 border border-sky-200 shadow-sm">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="text-xl">🦠</span>
+              <h3 class="font-bold text-sm text-sky-900">Unicelulares</h3>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Seres vivos formados por <strong>apenas uma única célula</strong>, que realiza todas as funções de sobrevivência sozinha. Exemplos: <em>bactérias, protozoários e algumas algas</em>.
+            </p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="text-xl">🌳</span>
+              <h3 class="font-bold text-sm text-emerald-900">Multicelulares</h3>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              Seres vivos formados por <strong>muitas células</strong> especializadas que trabalham em conjunto formando tecidos e órgãos. Exemplos: <em>animais, plantas e seres humanos</em>.
+            </p>
+          </div>
+        </div>
 
-function preparar() {
-  cobra = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];
-  direcao = {x: 1, y: 0};
-  fila = [];                 // guarda até 2 comandos de direção
-  pontos = 0;
-  maca = sortearMaca();
-  atualizarPlacar();
-}
+        <!-- Card de Curiosidade em Destaque -->
+        <div class="bg-gradient-to-r from-amber-500 to-orange-500 rounded-2xl p-4 text-white shadow-lg relative overflow-hidden">
+          <div class="relative z-10 flex items-start gap-3">
+            <div class="text-3xl bg-white/20 p-2 rounded-xl backdrop-blur-sm">💡</div>
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-widest bg-black/20 px-2 py-0.5 rounded-full">Curiosidade Científica</span>
+              <p class="text-sm font-bold mt-1.5 leading-snug">
+                "Você sabia? O corpo humano possui trilhões de células trabalhando juntas para manter o organismo vivo!"
+              </p>
+              <p class="text-xs text-amber-100 mt-1">
+                Estima-se que um adulto tenha cerca de 30 a 37 trilhões de células de mais de 200 tipos diferentes!
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-function iniciar() {
-  if (jogando) return;
-  comecar();
-}
+      <!-- SEÇÃO 2A: CÉLULA ANIMAL -->
+      <section id="content-animal" class="tab-content hidden space-y-3">
+        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-rose-950 flex items-center gap-2">
+              <span>🧬</span> Célula Animal (Eucarionte)
+            </h2>
+            <button onclick="setCameraView('animal')" class="text-xs bg-rose-600 text-white px-2.5 py-1 rounded-lg font-semibold hover:bg-rose-700 transition">
+              Focar no 3D
+            </button>
+          </div>
+          <p class="text-xs text-rose-800 mt-1.5 leading-relaxed">
+            Presente nos animais e seres humanos. Possui formato arredondado e flexível por não ter parede celular rígida. Clique em uma organela abaixo para destacá-la na maquete:
+          </p>
+        </div>
 
-function reiniciar() {
-  comecar();
-}
+        <div id="animal-organelles-list" class="space-y-2">
+          <!-- Preenchido dinamicamente via JS -->
+        </div>
+      </section>
 
-function comecar() {
-  clearInterval(intervalo);
-  preparar();
-  jogando = true;
-  elAviso.hidden = true;
-  btnIniciar.disabled = true;
-  desenhar();
-  intervalo = setInterval(atualizar, VELOCIDADE);
-}
+      <!-- SEÇÃO 2B: CÉLULA VEGETAL -->
+      <section id="content-vegetal" class="tab-content hidden space-y-3">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-emerald-950 flex items-center gap-2">
+              <span>🌿</span> Célula Vegetal (Eucarionte)
+            </h2>
+            <button onclick="setCameraView('vegetal')" class="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-semibold hover:bg-emerald-700 transition">
+              Focar no 3D
+            </button>
+          </div>
+          <p class="text-xs text-emerald-800 mt-1.5 leading-relaxed">
+            Presente nas plantas e algas. Tem formato geométrico rígido graças à parede celular e produz seu próprio alimento pela fotossíntese. Clique em uma estrutura abaixo:
+          </p>
+        </div>
 
-function fimDeJogo(mensagem) {
-  clearInterval(intervalo);
-  jogando = false;
-  btnIniciar.disabled = false;
-  if (pontos > recorde) {
-    recorde = pontos;
-    try { localStorage.setItem("cobrinha-recorde", recorde); } catch (e) {}
-  }
-  atualizarPlacar();
-  elAviso.innerHTML = mensagem + "<br>Pontos: " + pontos;
-  elAviso.hidden = false;
-}
+        <div id="vegetal-organelles-list" class="space-y-2">
+          <!-- Preenchido dinamicamente via JS -->
+        </div>
+      </section>
 
-function atualizarPlacar() {
-  elPontos.textContent = pontos;
-  elRecorde.textContent = recorde;
-}
+      <!-- SEÇÃO 3: COMPARAÇÃO VISUAL -->
+      <section id="content-diff" class="tab-content hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-base font-bold text-slate-900">⚖️ Diferenças e Semelhanças</h2>
+            <button onclick="setCameraView('compare')" class="text-xs bg-indigo-600 text-white px-2.5 py-1 rounded-lg font-semibold hover:bg-indigo-700 transition">
+              Ver Lado a Lado
+            </button>
+          </div>
+          <p class="text-xs text-slate-600 mb-3">
+            Observe na maquete 3D como as duas células compartilham várias organelas essenciais, mas possuem estruturas exclusivas adaptadas ao seu modo de vida:
+          </p>
 
-/* ---------- Lógica do jogo ---------- */
-
-function sortearMaca() {
-  let pos;
-  do {
-    pos = {x: Math.floor(Math.random() * COLUNAS), y: Math.floor(Math.random() * COLUNAS)};
-  } while (cobra.some(p => p.x === pos.x && p.y === pos.y));
-  return pos;
-}
-
-function mudarDirecao(dx, dy) {
-  if (!jogando) return;
-  const ref = fila.length ? fila[fila.length - 1] : direcao;
-  if (dx === -ref.x && dy === -ref.y) return;   // não pode voltar para trás
-  if (dx === ref.x && dy === ref.y) return;     // já está indo nessa direção
-  if (fila.length < 2) fila.push({x: dx, y: dy});
-}
-
-function atualizar() {
-  if (fila.length) direcao = fila.shift();
-
-  const cabeca = {x: cobra[0].x + direcao.x, y: cobra[0].y + direcao.y};
-
-  // bateu na parede?
-  if (cabeca.x < 0 || cabeca.y < 0 || cabeca.x >= COLUNAS || cabeca.y >= COLUNAS) {
-    return fimDeJogo("Você bateu na parede!");
-  }
-  // bateu no próprio corpo? (a ponta do rabo sai do lugar, então não conta)
-  if (cobra.slice(0, -1).some(p => p.x === cabeca.x && p.y === cabeca.y)) {
-    return fimDeJogo("Você bateu no seu corpo!");
-  }
-
-  cobra.unshift(cabeca);
-
-  if (cabeca.x === maca.x && cabeca.y === maca.y) {
-    pontos++;                                  // comeu: +1 ponto e cresce
-    atualizarPlacar();
-    if (cobra.length >= COLUNAS * COLUNAS) {
-      return fimDeJogo("Você venceu!");
-    }
-    maca = sortearMaca();                      // nova maçã
-  } else {
-    cobra.pop();                               // não comeu: só se move
-  }
-  desenhar();
-}
-
-/* ---------- Desenho ---------- */
-
-function desenhar() {
-  // gramado em xadrez
-  for (let y = 0; y < COLUNAS; y++) {
-    for (let x = 0; x < COLUNAS; x++) {
-      ctx.fillStyle = (x + y) % 2 ? "#a9d8a0" : "#9bcf92";
-      ctx.fillRect(x * TAM, y * TAM, TAM, TAM);
-    }
-  }
-  desenharMaca();
-  desenharCobra();
-}
-
-function desenharMaca() {
-  const cx = maca.x * TAM + TAM / 2;
-  const cy = maca.y * TAM + TAM / 2 + 1;
-  const r = TAM * 0.38;
-
-  ctx.fillStyle = "rgba(0,0,0,.18)";                       // sombra
-  ctx.beginPath(); ctx.ellipse(cx, cy + r, r * 0.8, 3, 0, 0, 7); ctx.fill();
-
-  ctx.fillStyle = "#d7263d";                               // corpo da maçã
-  ctx.beginPath(); ctx.arc(cx - r * 0.28, cy, r * 0.78, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(cx + r * 0.28, cy, r * 0.78, 0, 7); ctx.fill();
-
-  ctx.fillStyle = "rgba(255,255,255,.45)";                 // brilho
-  ctx.beginPath(); ctx.ellipse(cx - r * 0.45, cy - r * 0.3, 2.2, 3.4, -0.5, 0, 7); ctx.fill();
-
-  ctx.strokeStyle = "#5b3a1e"; ctx.lineWidth = 2;          // cabinho
-  ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.6);
-  ctx.quadraticCurveTo(cx, cy - r - 2, cx + 2, cy - r - 5); ctx.stroke();
-
-  ctx.fillStyle = "#2e7d32";                               // folha
-  ctx.beginPath(); ctx.ellipse(cx + 6, cy - r - 2, 5, 2.5, -0.5, 0, 7); ctx.fill();
-}
-
-function retanguloArredondado(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function desenharCobra() {
-  for (let i = cobra.length - 1; i >= 0; i--) {
-    const p = cobra[i];
-    ctx.fillStyle = i === 0 ? "#0b3d1e" : (i % 2 ? "#14532d" : "#1b6b36");
-    retanguloArredondado(p.x * TAM + 1, p.y * TAM + 1, TAM - 2, TAM - 2, i === 0 ? 9 : 7);
-  }
-  // olhos, virados para a direção do movimento
-  const cx = cobra[0].x * TAM + TAM / 2;
-  const cy = cobra[0].y * TAM + TAM / 2;
-  for (const lado of [-1, 1]) {
-    const ex = cx + direcao.x * 5 + (-direcao.y) * 5 * lado;
-    const ey = cy + direcao.y * 5 + direcao.x * 5 * lado;
-    ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.arc(ex, ey, 3.4, 0, 7); ctx.fill();
-    ctx.fillStyle = "#111";
-    ctx.beginPath(); ctx.arc(ex + direcao.x * 1.2, ey + direcao.y * 1.2, 1.7, 0, 7); ctx.fill();
-  }
-}
-
-/* ---------- Controles ---------- */
-
-// Teclado: setas (e WASD)
-document.addEventListener("keydown", e => {
-  const teclas = {
-    ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
-    w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0]
-  };
-  const mov = teclas[e.key];
-  if (mov) {
-    e.preventDefault();
-    mudarDirecao(mov[0], mov[1]);
-  }
-});
-
-// Botões direcionais (celular)
-document.querySelectorAll(".direcionais button").forEach(b => {
-  b.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    mudarDirecao(Number(b.dataset.dx), Number(b.dataset.dy));
-  });
-});
-
-// Deslizar o dedo sobre o tabuleiro
-let toqueX, toqueY;
-canvas.addEventListener("touchstart", e => {
-  toqueX = e.touches[0].clientX;
-  toqueY = e.touches[0].clientY;
-}, {passive: true});
-canvas.addEventListener("touchend", e => {
-  const t = e.changedTouches[0];
-  const dx = t.clientX - toqueX, dy = t.clientY - toqueY;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-  if (Math.abs(dx) > Math.abs(dy)) mudarDirecao(dx > 0 ? 1 : -1, 0);
-  else mudarDirecao(0, dy > 0 ? 1 : -1);
-});
-
-btnIniciar.addEventListener("click", iniciar);
-btnReiniciar.addEventListener("click", reiniciar);
-
-// Mostra o cenário antes de começar
-preparar();
-desenhar();
-</script>
-</body>
-</html>
+          <!-- Tabela Comparativa -->
+          <div class="overflow-hidden rounded-xl border border-slate-200 text-xs">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-800 font-bold">
+                  <th class="p-2.5 border-b border-slate-200">Estrutura</th>
+                  <th class="p-2.5 border-b border-slate-200 text-rose-700">🧬 Animal</th>
+                  <th class="p-2.5 border-b border-slate-200 text-emerald-700">🌿 Vegetal</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 bg-white">
+                <tr class="bg-emerald-50/40">
+                  <td class="p-2.5 font-semibold text-slate-800">Parede Celular</td>
+                  <td class="p-2.5 text-rose-600 font-medium">❌ Não possui</td>
+                  <td class="p-2.5 text-emerald-700 font-bold">✅ Possui (rígida)</td>
+                </tr>
+                <tr class="bg-emerald-50/40">
+                  <td class="p-2.5 font-semibold text-slate-800">Cloroplastos</td>
+                  <td class="p-2.5 text-rose-600 font-medium">❌ Não possui</td>
+                  <td class="p-2.5 text-emerald-700 font-bold">✅ Possui (fotossíntese)</td>
+                </tr>
+                <tr class="bg-emerald-50/40">
+                  <td class="p-2.5 font-semibold text-slate-800">Vacúolo Central</td>
+                  <td class="p-2.5 text-slate-500">Ausente ou muito pequeno</td>
+                  <td class="p-2.5 text-emerald-700 font-bold">✅ Grande e central</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-semibold text-slate-800">Formato</td>
+                  <td class="p-2.5 text-slate-600">Arredondado / Irregular</td>
+                  <td class="p-2.5 text-slate-600">Geométrico / Prismático</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-semibold text-slate-800">Núcleo & DNA</td>
+                  <td class="p-2.5 text-indigo-600 font-medium">✅ Presente</td>
+                  <td class="p-2.5 text-indigo-600 font-medium">✅ Presente</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-semibold text
