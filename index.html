@@ -3,201 +3,315 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Cobrinha da Maçã</title>
+<title>Jogo da Cobrinha</title>
+
+<!-- ===================== CSS ===================== -->
 <style>
-:root{--bg:#10261c;--panel:#17382a;--ink:#e8f3dc;--muted:#9fbfa6;--apple:#d7263d;--gold:#f2b705}
+:root{
+  --fundo:#3f8f4f;
+  --painel:#2f7a3f;
+  --texto:#f4fbef;
+  --maca:#d7263d;
+  --botao:#14532d;
+}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 12px 28px;touch-action:manipulation}
-h1{margin:4px 0 10px;font-size:1.5rem}
-.hud{display:flex;gap:8px;width:min(92vw,420px);margin-bottom:10px}
-.hud div{flex:1;background:var(--panel);border-radius:10px;padding:6px 10px;font-size:.8rem;color:var(--muted)}
-.hud b{display:block;font-size:1.3rem;color:var(--ink)}
-.board{position:relative;width:min(92vw,420px)}
-canvas{width:100%;aspect-ratio:1;display:block;border-radius:14px;border:3px solid #0a1a12;touch-action:none}
-#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:22px;background:rgba(16,38,28,.86);border-radius:14px}
-#ov[hidden]{display:none}
-#ov h2{margin:0;font-size:1.6rem}
-#ov p{margin:0;color:var(--muted);line-height:1.4;max-width:30ch}
-button{font:inherit;color:var(--ink);background:var(--panel);border:0;border-radius:12px;cursor:pointer}
-.main{background:var(--apple);padding:12px 28px;font-weight:bold;font-size:1.05rem}
-.row{display:flex;gap:10px;margin:12px 0}
-.row button{padding:8px 16px;font-size:.9rem}
-.pad{display:grid;grid-template-columns:repeat(3,68px);grid-template-rows:repeat(2,64px);gap:6px}
-.pad button{font-size:1.4rem}
-.pad .u{grid-column:2;grid-row:1}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
-button:active{filter:brightness(1.3)}
-button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+body{
+  margin:0;min-height:100vh;background:var(--fundo);color:var(--texto);
+  font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  display:flex;justify-content:center;padding:16px 12px 32px;
+  touch-action:manipulation;
+}
+.jogo{width:min(92vw,420px);text-align:center}
+h1{margin:4px 0 12px;font-size:1.6rem}
+.placar{display:flex;gap:10px;margin-bottom:12px}
+.placar div{flex:1;background:var(--painel);border-radius:10px;padding:6px 10px;font-size:.85rem}
+.placar b{display:block;font-size:1.4rem}
+.tabuleiro{position:relative}
+canvas{
+  width:100%;aspect-ratio:1;display:block;border-radius:12px;
+  border:4px solid #14532d;touch-action:none;
+}
+#aviso{
+  position:absolute;inset:4px;display:flex;align-items:center;justify-content:center;
+  padding:20px;border-radius:8px;background:rgba(20,83,45,.78);
+  font-size:1.3rem;font-weight:bold;line-height:1.4;
+}
+#aviso[hidden]{display:none}
+button{
+  font:inherit;color:var(--texto);background:var(--botao);border:0;
+  border-radius:12px;cursor:pointer;
+}
+button:active{filter:brightness(1.35)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.acoes{display:flex;gap:10px;margin:14px 0}
+.acoes button{flex:1;padding:12px;font-size:1.05rem;font-weight:bold}
+#btnIniciar{background:var(--maca)}
+.direcionais{
+  display:grid;grid-template-columns:repeat(3,70px);grid-template-rows:repeat(2,64px);
+  gap:6px;justify-content:center;
+}
+.direcionais button{font-size:1.5rem}
+.cima{grid-column:2;grid-row:1}
+.esquerda{grid-column:1;grid-row:2}
+.baixo{grid-column:2;grid-row:2}
+.direita{grid-column:3;grid-row:2}
 </style>
 </head>
+
+<!-- ===================== HTML ===================== -->
 <body>
-<h1>Cobrinha da Maçã</h1>
-<div class="hud">
-  <div>Pontos<b id="s">0</b></div>
-  <div>Nível<b id="n">1</b></div>
-  <div>Recorde<b id="r">0</b></div>
-</div>
-<div class="board">
-  <canvas id="c" width="360" height="360"></canvas>
-  <div id="ov"><h2 id="ot"></h2><p id="op"></p><button class="main" id="ob"></button></div>
-</div>
-<div class="row">
-  <button id="pb" onclick="pausar()">Pausar</button>
-  <button id="sb" onclick="alternaSom()">Som: ligado</button>
-</div>
-<div class="pad">
-  <button class="u" onpointerdown="virar(0,-1)" aria-label="Cima">▲</button>
-  <button class="l" onpointerdown="virar(-1,0)" aria-label="Esquerda">◀</button>
-  <button class="d" onpointerdown="virar(0,1)" aria-label="Baixo">▼</button>
-  <button class="r" onpointerdown="virar(1,0)" aria-label="Direita">▶</button>
-</div>
+<main class="jogo">
+  <h1>Jogo da Cobrinha</h1>
+
+  <div class="placar">
+    <div>Pontos <b id="pontos">0</b></div>
+    <div>Recorde <b id="recorde">0</b></div>
+  </div>
+
+  <div class="tabuleiro">
+    <canvas id="tela" width="400" height="400"></canvas>
+    <div id="aviso">Toque em Iniciar para jogar</div>
+  </div>
+
+  <div class="acoes">
+    <button id="btnIniciar">Iniciar</button>
+    <button id="btnReiniciar">Reiniciar</button>
+  </div>
+
+  <div class="direcionais">
+    <button class="cima" data-dx="0" data-dy="-1" aria-label="Cima">▲</button>
+    <button class="esquerda" data-dx="-1" data-dy="0" aria-label="Esquerda">◀</button>
+    <button class="baixo" data-dx="0" data-dy="1" aria-label="Baixo">▼</button>
+    <button class="direita" data-dx="1" data-dy="0" aria-label="Direita">▶</button>
+  </div>
+</main>
+
+<!-- ===================== JAVASCRIPT ===================== -->
 <script>
-const $=id=>document.getElementById(id),cv=$("c"),g=cv.getContext("2d"),N=15,S=24;
-let snake,dx=1,dy=0,q=[],apple,gold,score=0,grow=0,floats=[],state="menu",last=0,best=0,mudo=false,ac;
-try{best=+localStorage.getItem("cobrinha-rec")||0}catch(e){}
+const canvas = document.getElementById("tela");
+const ctx = canvas.getContext("2d");
+const elPontos = document.getElementById("pontos");
+const elRecorde = document.getElementById("recorde");
+const elAviso = document.getElementById("aviso");
+const btnIniciar = document.getElementById("btnIniciar");
+const btnReiniciar = document.getElementById("btnReiniciar");
 
-// Som: bipes curtos
-function som(f,d){
-  if(mudo)return;
-  try{
-    ac=ac||new(window.AudioContext||window.webkitAudioContext)();
-    const o=ac.createOscillator(),v=ac.createGain();
-    o.frequency.value=f;v.gain.value=.08;o.connect(v);v.connect(ac.destination);
-    o.start();v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.stop(ac.currentTime+d);
-  }catch(e){}
-}
-function alternaSom(){mudo=!mudo;$("sb").textContent=mudo?"Som: desligado":"Som: ligado"}
+const COLUNAS = 20;          // tabuleiro de 20 x 20 casas
+const TAM = canvas.width / COLUNAS;
+const VELOCIDADE = 130;      // milissegundos entre cada passo
 
-const nivel=()=>1+(score/5|0);
-const vel=()=>Math.max(70,150-(nivel()-1)*12);
-function hud(){$("s").textContent=score;$("n").textContent=nivel();$("r").textContent=best}
+let cobra, direcao, fila, maca, pontos, intervalo;
+let recorde = 0;
+let jogando = false;
 
-// Sorteia uma casa livre
-function livre(){
-  let p;
-  do{p={x:Math.random()*N|0,y:Math.random()*N|0}}
-  while(snake.some(s=>s.x===p.x&&s.y===p.y)||(apple&&apple.x===p.x&&apple.y===p.y)||(gold&&gold.x===p.x&&gold.y===p.y));
-  return p;
-}
+try { recorde = Number(localStorage.getItem("cobrinha-recorde")) || 0; } catch (e) {}
 
-function mostrar(t,p,b){$("ot").textContent=t;$("op").textContent=p;$("ob").textContent=b;$("ov").hidden=false}
-function acao(){state==="pause"?pausar():novo()}
-$("ob").onclick=acao;
+/* ---------- Preparação e controle da partida ---------- */
 
-function novo(){
-  snake=[{x:7,y:7},{x:6,y:7},{x:5,y:7}];
-  dx=1;dy=0;q=[];score=0;grow=0;gold=null;apple=null;floats=[];
-  apple=livre();hud();state="play";last=performance.now();
-  $("ov").hidden=true;$("pb").textContent="Pausar";
+function preparar() {
+  cobra = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];
+  direcao = {x: 1, y: 0};
+  fila = [];                 // guarda até 2 comandos de direção
+  pontos = 0;
+  maca = sortearMaca();
+  atualizarPlacar();
 }
 
-function pausar(){
-  if(state==="play"){state="pause";$("pb").textContent="Continuar";mostrar("Pausado","Toque em continuar quando estiver pronto.","Continuar")}
-  else if(state==="pause"){state="play";last=performance.now();$("pb").textContent="Pausar";$("ov").hidden=true}
+function iniciar() {
+  if (jogando) return;
+  comecar();
 }
 
-function virar(a,b){
-  if(state!=="play")return;
-  const [ux,uy]=q.length?q[q.length-1]:[dx,dy];
-  if((a===-ux&&b===-uy)||(a===ux&&b===uy))return;
-  if(q.length<2)q.push([a,b]);
+function reiniciar() {
+  comecar();
 }
 
-function float(p,txt,cor){floats.push({x:p.x*S+S/2,y:p.y*S+4,txt,cor,t:0})}
-
-function fim(){
-  state="over";
-  const rec=score>best;
-  if(rec){best=score;try{localStorage.setItem("cobrinha-rec",best)}catch(e){}}
-  hud();som(160,.4);
-  mostrar("Fim de jogo","Você fez "+score+" pontos"+(rec&&score>0?". Novo recorde!":"."),"Jogar de novo");
+function comecar() {
+  clearInterval(intervalo);
+  preparar();
+  jogando = true;
+  elAviso.hidden = true;
+  btnIniciar.disabled = true;
+  desenhar();
+  intervalo = setInterval(atualizar, VELOCIDADE);
 }
 
-function passo(){
-  if(q.length){[dx,dy]=q.shift()}
-  const h={x:snake[0].x+dx,y:snake[0].y+dy};
-  if(h.x<0||h.y<0||h.x>=N||h.y>=N||snake.slice(0,-1).some(s=>s.x===h.x&&s.y===h.y))return fim();
-  snake.unshift(h);
-  if(h.x===apple.x&&h.y===apple.y){
-    score++;float(h,"+1","#ffffff");som(660,.12);
-    apple=livre();
-    if(!gold&&Math.random()<.2){gold={...livre(),fim:performance.now()+7000}}
-  }else if(gold&&h.x===gold.x&&h.y===gold.y){
-    score+=5;grow+=2;float(h,"+5","#f2b705");som(880,.25);gold=null;
-  }else if(grow>0){grow--}
-  else{snake.pop()}
-  if(gold&&performance.now()>gold.fim)gold=null;
-  hud();
-}
-
-// Desenho
-function rr(x,y,w,h,r){
-  g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();g.fill();
-}
-
-function maca(p,cor,dourada){
-  const cx=p.x*S+S/2,cy=p.y*S+S/2+1,r=S*.38;
-  g.fillStyle="rgba(0,0,0,.18)";g.beginPath();g.ellipse(cx,cy+r,r*.8,3,0,0,7);g.fill();
-  g.fillStyle=cor;
-  g.beginPath();g.arc(cx-r*.28,cy,r*.78,0,7);g.fill();
-  g.beginPath();g.arc(cx+r*.28,cy,r*.78,0,7);g.fill();
-  g.fillStyle="rgba(255,255,255,.45)";g.beginPath();g.ellipse(cx-r*.45,cy-r*.3,2.2,3.4,-.5,0,7);g.fill();
-  g.strokeStyle="#5b3a1e";g.lineWidth=2;g.beginPath();g.moveTo(cx,cy-r*.6);g.quadraticCurveTo(cx,cy-r-2,cx+2,cy-r-5);g.stroke();
-  g.fillStyle="#2e7d32";g.beginPath();g.ellipse(cx+6,cy-r-2,5,2.5,-.5,0,7);g.fill();
-  if(dourada){g.strokeStyle="rgba(255,240,150,.85)";g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,r+4,0,7);g.stroke()}
-}
-
-function desenha(now){
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    g.fillStyle=(x+y)%2?"#79b366":"#6aa75a";g.fillRect(x*S,y*S,S,S);
+function fimDeJogo(mensagem) {
+  clearInterval(intervalo);
+  jogando = false;
+  btnIniciar.disabled = false;
+  if (pontos > recorde) {
+    recorde = pontos;
+    try { localStorage.setItem("cobrinha-recorde", recorde); } catch (e) {}
   }
-  if(!snake)return;
-  maca(apple,"#d7263d",false);
-  if(gold){const resta=gold.fim-now;if(resta>2000||((now/150)|0)%2)maca(gold,"#f2b705",true)}
-  for(let i=snake.length-1;i>=0;i--){
-    const s=snake[i];
-    g.fillStyle=i===0?"#14532d":(i%2?"#2f9e44":"#37b24d");
-    rr(s.x*S+1,s.y*S+1,S-2,S-2,i===0?9:7);
-  }
-  // olhos
-  const hd=snake[0],cx=hd.x*S+S/2,cy=hd.y*S+S/2;
-  for(const k of [-1,1]){
-    const ex=cx+dx*5+(-dy)*5*k,ey=cy+dy*5+dx*5*k;
-    g.fillStyle="#fff";g.beginPath();g.arc(ex,ey,3.4,0,7);g.fill();
-    g.fillStyle="#111";g.beginPath();g.arc(ex+dx*1.2,ey+dy*1.2,1.7,0,7);g.fill();
-  }
-  // textos flutuantes
-  g.font="bold 15px Trebuchet MS,sans-serif";g.textAlign="center";
-  floats=floats.filter(f=>f.t<40);
-  for(const f of floats){
-    f.t++;g.globalAlpha=1-f.t/40;g.fillStyle=f.cor;g.fillText(f.txt,f.x,f.y-f.t*.6);
-  }
-  g.globalAlpha=1;
+  atualizarPlacar();
+  elAviso.innerHTML = mensagem + "<br>Pontos: " + pontos;
+  elAviso.hidden = false;
 }
 
-function loop(now){
-  if(state==="play"&&now-last>=vel()){last=now;passo()}
-  desenha(now);
-  requestAnimationFrame(loop);
+function atualizarPlacar() {
+  elPontos.textContent = pontos;
+  elRecorde.textContent = recorde;
 }
 
-// Controles
-addEventListener("keydown",e=>{
-  const m={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]}[e.key];
-  if(m){e.preventDefault();virar(...m)}
-  else if(e.key===" "){e.preventDefault();(state==="play"||state==="pause")?pausar():novo()}
+/* ---------- Lógica do jogo ---------- */
+
+function sortearMaca() {
+  let pos;
+  do {
+    pos = {x: Math.floor(Math.random() * COLUNAS), y: Math.floor(Math.random() * COLUNAS)};
+  } while (cobra.some(p => p.x === pos.x && p.y === pos.y));
+  return pos;
+}
+
+function mudarDirecao(dx, dy) {
+  if (!jogando) return;
+  const ref = fila.length ? fila[fila.length - 1] : direcao;
+  if (dx === -ref.x && dy === -ref.y) return;   // não pode voltar para trás
+  if (dx === ref.x && dy === ref.y) return;     // já está indo nessa direção
+  if (fila.length < 2) fila.push({x: dx, y: dy});
+}
+
+function atualizar() {
+  if (fila.length) direcao = fila.shift();
+
+  const cabeca = {x: cobra[0].x + direcao.x, y: cobra[0].y + direcao.y};
+
+  // bateu na parede?
+  if (cabeca.x < 0 || cabeca.y < 0 || cabeca.x >= COLUNAS || cabeca.y >= COLUNAS) {
+    return fimDeJogo("Você bateu na parede!");
+  }
+  // bateu no próprio corpo? (a ponta do rabo sai do lugar, então não conta)
+  if (cobra.slice(0, -1).some(p => p.x === cabeca.x && p.y === cabeca.y)) {
+    return fimDeJogo("Você bateu no seu corpo!");
+  }
+
+  cobra.unshift(cabeca);
+
+  if (cabeca.x === maca.x && cabeca.y === maca.y) {
+    pontos++;                                  // comeu: +1 ponto e cresce
+    atualizarPlacar();
+    if (cobra.length >= COLUNAS * COLUNAS) {
+      return fimDeJogo("Você venceu!");
+    }
+    maca = sortearMaca();                      // nova maçã
+  } else {
+    cobra.pop();                               // não comeu: só se move
+  }
+  desenhar();
+}
+
+/* ---------- Desenho ---------- */
+
+function desenhar() {
+  // gramado em xadrez
+  for (let y = 0; y < COLUNAS; y++) {
+    for (let x = 0; x < COLUNAS; x++) {
+      ctx.fillStyle = (x + y) % 2 ? "#a9d8a0" : "#9bcf92";
+      ctx.fillRect(x * TAM, y * TAM, TAM, TAM);
+    }
+  }
+  desenharMaca();
+  desenharCobra();
+}
+
+function desenharMaca() {
+  const cx = maca.x * TAM + TAM / 2;
+  const cy = maca.y * TAM + TAM / 2 + 1;
+  const r = TAM * 0.38;
+
+  ctx.fillStyle = "rgba(0,0,0,.18)";                       // sombra
+  ctx.beginPath(); ctx.ellipse(cx, cy + r, r * 0.8, 3, 0, 0, 7); ctx.fill();
+
+  ctx.fillStyle = "#d7263d";                               // corpo da maçã
+  ctx.beginPath(); ctx.arc(cx - r * 0.28, cy, r * 0.78, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + r * 0.28, cy, r * 0.78, 0, 7); ctx.fill();
+
+  ctx.fillStyle = "rgba(255,255,255,.45)";                 // brilho
+  ctx.beginPath(); ctx.ellipse(cx - r * 0.45, cy - r * 0.3, 2.2, 3.4, -0.5, 0, 7); ctx.fill();
+
+  ctx.strokeStyle = "#5b3a1e"; ctx.lineWidth = 2;          // cabinho
+  ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.6);
+  ctx.quadraticCurveTo(cx, cy - r - 2, cx + 2, cy - r - 5); ctx.stroke();
+
+  ctx.fillStyle = "#2e7d32";                               // folha
+  ctx.beginPath(); ctx.ellipse(cx + 6, cy - r - 2, 5, 2.5, -0.5, 0, 7); ctx.fill();
+}
+
+function retanguloArredondado(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function desenharCobra() {
+  for (let i = cobra.length - 1; i >= 0; i--) {
+    const p = cobra[i];
+    ctx.fillStyle = i === 0 ? "#0b3d1e" : (i % 2 ? "#14532d" : "#1b6b36");
+    retanguloArredondado(p.x * TAM + 1, p.y * TAM + 1, TAM - 2, TAM - 2, i === 0 ? 9 : 7);
+  }
+  // olhos, virados para a direção do movimento
+  const cx = cobra[0].x * TAM + TAM / 2;
+  const cy = cobra[0].y * TAM + TAM / 2;
+  for (const lado of [-1, 1]) {
+    const ex = cx + direcao.x * 5 + (-direcao.y) * 5 * lado;
+    const ey = cy + direcao.y * 5 + direcao.x * 5 * lado;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(ex, ey, 3.4, 0, 7); ctx.fill();
+    ctx.fillStyle = "#111";
+    ctx.beginPath(); ctx.arc(ex + direcao.x * 1.2, ey + direcao.y * 1.2, 1.7, 0, 7); ctx.fill();
+  }
+}
+
+/* ---------- Controles ---------- */
+
+// Teclado: setas (e WASD)
+document.addEventListener("keydown", e => {
+  const teclas = {
+    ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+    w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0]
+  };
+  const mov = teclas[e.key];
+  if (mov) {
+    e.preventDefault();
+    mudarDirecao(mov[0], mov[1]);
+  }
 });
-let tx,ty;
-cv.addEventListener("touchstart",e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
-cv.addEventListener("touchend",e=>{
-  const t=e.changedTouches[0],a=t.clientX-tx,b=t.clientY-ty;
-  if(Math.max(Math.abs(a),Math.abs(b))<24)return;
-  Math.abs(a)>Math.abs(b)?virar(a>0?1:-1,0):virar(0,b>0?1:-1);
-});
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&state==="play")pausar()});
 
-hud();
-mostrar("Cobrinha da Maçã","Coma maçãs vermelhas: +1 ponto. A maçã dourada vale +5, mas some rápido. A cada 5 pontos a cobrinha acelera.","Jogar");
-requestAnimationFrame(loop);
+// Botões direcionais (celular)
+document.querySelectorAll(".direcionais button").forEach(b => {
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    mudarDirecao(Number(b.dataset.dx), Number(b.dataset.dy));
+  });
+});
+
+// Deslizar o dedo sobre o tabuleiro
+let toqueX, toqueY;
+canvas.addEventListener("touchstart", e => {
+  toqueX = e.touches[0].clientX;
+  toqueY = e.touches[0].clientY;
+}, {passive: true});
+canvas.addEventListener("touchend", e => {
+  const t = e.changedTouches[0];
+  const dx = t.clientX - toqueX, dy = t.clientY - toqueY;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) mudarDirecao(dx > 0 ? 1 : -1, 0);
+  else mudarDirecao(0, dy > 0 ? 1 : -1);
+});
+
+btnIniciar.addEventListener("click", iniciar);
+btnReiniciar.addEventListener("click", reiniciar);
+
+// Mostra o cenário antes de começar
+preparar();
+desenhar();
 </script>
 </body>
 </html>
