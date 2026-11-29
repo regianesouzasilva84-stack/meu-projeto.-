@@ -1,30 +1,69 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Meu site</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 0; background: #f0f4f8; color: #222; }
-    header { background: #2d6cdf; color: white; padding: 40px 20px; text-align: center; }
-    main { padding: 20px; max-width: 600px; margin: auto; }
-    .card { background: white; padding: 16px; border-radius: 10px; margin-bottom: 16px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cobrinha</title>
+<style>
+body{font-family:Arial,sans-serif;background:#111;color:#fff;text-align:center;margin:0;padding:16px}
+canvas{background:#1e1e1e;border:2px solid #2d6cdf;max-width:100%}
+button{font-size:22px;width:64px;height:64px;margin:4px;border-radius:12px;border:0;background:#2d6cdf;color:#fff}
+#start{width:auto;padding:0 24px;height:48px;font-size:18px}
+</style>
 </head>
 <body>
-  <header>
-    <h1>Meu primeiro site</h1>
-    <p>Feito pelo celular no GitHub</p>
-  </header>
-  <main>
-    <div class="card">
-      <h2>Sobre mim</h2>
-      <p>Escreva aqui um pouco sobre você.</p>
-    </div>
-    <div class="card">
-      <h2>Contato</h2>
-      <p>Coloque aqui seu e-mail ou WhatsApp.</p>
-    </div>
-  </main>
+<h1>Cobrinha</h1>
+<p>Pontos: <span id="pts">0</span> | Recorde: <span id="rec">0</span></p>
+<canvas id="c" width="300" height="300"></canvas>
+<p><button id="start">Jogar</button></p>
+<div>
+<button onclick="dir(0,-1)">▲</button><br>
+<button onclick="dir(-1,0)">◀</button>
+<button onclick="dir(1,0)">▶</button><br>
+<button onclick="dir(0,1)">▼</button>
+</div>
+<script>
+const c=document.getElementById("c"),g=c.getContext("2d"),N=20,S=15;
+let cobra,comida,vx,vy,nx,ny,pts,rec=0,timer,vel;
+function dir(a,b){if(a!==-vx||b!==-vy){nx=a;ny=b;}}
+function novo(){
+  cobra=[{x:10,y:10}];vx=1;vy=0;nx=1;ny=0;pts=0;vel=150;
+  sorteia();
+  document.getElementById("pts").textContent=0;
+  clearInterval(timer);timer=setInterval(passo,vel);
+}
+function sorteia(){
+  do{comida={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)};}
+  while(cobra.some(p=>p.x===comida.x&&p.y===comida.y));
+}
+function passo(){
+  vx=nx;vy=ny;
+  const h={x:cobra[0].x+vx,y:cobra[0].y+vy};
+  if(h.x<0||h.y<0||h.x>=N||h.y>=N||cobra.some(p=>p.x===h.x&&p.y===h.y)){
+    clearInterval(timer);
+    if(pts>rec){rec=pts;document.getElementById("rec").textContent=rec;}
+    desenha();g.fillStyle="#fff";g.font="28px Arial";g.textAlign="center";
+    g.fillText("Game over",150,150);
+    document.getElementById("start").textContent="Jogar de novo";
+    return;
+  }
+  cobra.unshift(h);
+  if(h.x===comida.x&&h.y===comida.y){
+    pts++;document.getElementById("pts").textContent=pts;sorteia();
+    if(pts%5===0&&vel>60){vel-=15;clearInterval(timer);timer=setInterval(passo,vel);}
+  }else cobra.pop();
+  desenha();
+}
+function desenha(){
+  g.clearRect(0,0,300,300);
+  g.fillStyle="#e74c3c";g.fillRect(comida.x*S,comida.y*S,S-1,S-1);
+  g.fillStyle="#2ecc71";cobra.forEach(p=>g.fillRect(p.x*S,p.y*S,S-1,S-1));
+}
+document.getElementById("start").onclick=()=>{novo();desenha();};
+document.addEventListener("keydown",e=>{
+  const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+  if(m){e.preventDefault();dir(...m);}
+});
+</script>
 </body>
 </html>
