@@ -1,273 +1,295 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>NEXUS SECURITY v2.0</title>
-<style>
-:root{--bg:#030712;--card:#0f172a;--card2:#1e293b;--line:#334155;--tx:#f8fafc;--mut:#94a3b8;--ac:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;color-scheme:dark;box-sizing:border-box}
-:root[data-theme="light"]{--bg:#f8fafc;--card:#ffffff;--card2:#f1f5f9;--line:#cbd5e1;--tx:#0f172a;--mut:#64748b;color-scheme:light}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
-body{background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,sans-serif;display:flex;justify-content:center}
-#app{width:100%;max-width:480px;display:flex;flex-direction:column;height:100%;box-shadow:0 0 25px rgba(0,0,0,0.3)}
-header{padding:16px 20px;font-weight:900;letter-spacing:.2em;font-size:15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-header b{color:var(--ac)}
-main{flex:1;overflow-y:auto;padding:16px}
-nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding:8px}
-nav button{flex:1;background:none;border:0;color:var(--mut);font:600 10px inherit;padding:8px 4px;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .2s}
-nav button span{font-size:18px;line-height:1}
-nav button.on{color:var(--ac);background:var(--card2)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
-h2{font-size:18px;margin-bottom:12px;font-weight:700}
-h3{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px}
-p.m,.m{color:var(--mut);font-size:13px}
-.btn{display:block;width:100%;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:14px;font:700 15px inherit;letter-spacing:.05em;cursor:pointer;text-align:center;transition:opacity .15s}
-.btn:active{opacity:.8}
-.btn.s{background:var(--card2);color:var(--tx);font-weight:600;font-size:13px;padding:10px;margin-top:8px}
-.btn.d{background:var(--bad)}
-.ring{width:160px;height:160px;margin:6px auto 12px;position:relative}
-.ring svg{transform:rotate(-90deg)}
-.ring .t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.ring .t b{font-size:18px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat b{display:block;font-size:20px}
-.tool{background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:12px;text-align:left;font:600 13px inherit;cursor:pointer;transition:border-color .2s}
-.tool:hover{border-color:var(--ac)}
-.tool span{display:block;font-size:20px;margin-bottom:4px}
-.bar{height:6px;background:var(--card2);border-radius:6px;overflow:hidden;margin:12px 0}
-.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
-.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}
-.ok{background:rgba(34,197,94,0.15);color:var(--ok)}
-.warn{background:rgba(245,158,11,0.15);color:var(--warn)}
-.bad{background:rgba(239,68,68,0.15);color:var(--bad)}
-.na{background:var(--card2);color:var(--mut)}
-details{border-top:1px solid var(--line);padding:10px 0}
-summary{cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;list-style:none}
-details ul{margin:8px 0 0 16px;font-size:12px;color:var(--mut)}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
-.row:first-of-type{border-top:0}
-.sw{width:42px;height:24px;border-radius:99px;background:var(--card2);border:1px solid var(--line);position:relative;cursor:pointer;flex:none;transition:background .2s}
-.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--mut);transition:left .15s,background .15s}
-.sw.on{background:var(--ac)}.sw.on::after{left:20px;background:#fff}
-select{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
-.note{border-left:3px solid var(--warn);padding:10px;background:var(--card2);border-radius:0 8px 8px 0;font-size:12px;color:var(--mut);margin-bottom:12px}
-#drop-zone{border:2px dashed var(--line);border-radius:16px;padding:20px;text-align:center;cursor:pointer;transition:border-color .2s}
-#drop-zone.dragover{border-color:var(--ac);background:var(--card2)}
-#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);color:var(--tx);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;box-shadow:0 4px 12px rgba(0,0,0,0.3);z-index:999}
-#toast.on{opacity:1}
-</style>
-</head>
-<body>
-<div id="app">
-<header>NEXUS <b>SECURITY</b> <span style="font-size:10px;background:var(--card2);padding:2px 6px;border-radius:6px;color:var(--mut)">v2.0</span></header>
-<main id="view"></main>
-<nav id="nav"></nav>
-</div>
-<div id="toast"></div>
-<input type="file" id="pick" multiple hidden>
-<script>
-(function(){
-"use strict";
-var $=function(s){return document.querySelector(s)};
-function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
-function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-var S=Object.assign({theme:"dark",notif:true,anim:true},load("nx_set",{}));
-var H=load("nx_hist",[]);
-var Q=load("nx_quar",[]); // Quarentena simulada
-var last=null,tab=0,scanning=false,prog=0,progTxt="";
 
-function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function toast(m){if(!S.notif)return;var t=$("#toast");t.textContent=m;t.className="on";setTimeout(function(){t.className=""},2500)}
-function fmtSize(n){return n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB"}
-function fmtDate(t){return new Date(t).toLocaleString("pt-BR")}
-function applyTheme(){var t=S.theme==="auto"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):S.theme;document.documentElement.setAttribute("data-theme",t)}
+import random
+import time
 
-/* ---------- Motor de Análise Aprimorado ---------- */
-var DANGER=["exe","scr","bat","cmd","vbs","vbe","js","jse","wsf","ps1","msi","com","pif","lnk","hta","jar","apk","dll","reg","iso","img"];
-var EXE=["exe","scr","dll","com","msi","sys"];
-var PATS=[
-[/EICAR-STANDARD-ANTIVIRUS-TEST-FILE/,"Assinatura EICAR (Padrão de Teste Antivírus)",100],
-[/powershell(\.exe)?\s+.{0,40}-(enc|encodedcommand|nop|w\s+hidden)/i,"PowerShell com parâmetros ocultos/codificados",50],
-[/FromBase64String|atob\s*\(/,"Decodificação Base64 detectada em script",25],
-[/WScript\.Shell|Scripting\.FileSystemObject|ActiveXObject/,"Automação de sistema de alto risco (WScript/ActiveX)",35],
-[/CreateRemoteThread|WriteProcessMemory|VirtualAllocEx|SetWindowsHookEx/,"APIs de injeção de processos ou hooking",50],
-[/cmd(\.exe)?\s+\/c\s|cmd\s+\/k/i,"Execução de comandos de sistema via linha de comando",25],
-[/eval\s*\(\s*(atob|unescape|String\.fromCharCode|function)/,"JavaScript ofuscado com eval()",40],
-[/(certutil|bitsadmin|curl|wget).{0,40}(-urlcache|\/transfer|http)/i,"Uso potencial de LOLBins para download remoto",45],
-[/HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run/i,"Persistência no Registro do Windows (Auto-start)",40]
-];
+# =========================
+# SISTEMA DO JOGADOR
+# =========================
 
-async function analyze(f){
-var r={name:f.name,size:f.size,date:Date.now(),flags:[],score:0,hash:""};
-var ext=(f.name.split(".").pop()||"").toLowerCase();
-var parts=f.name.toLowerCase().split(".");
-if(DANGER.indexOf(ext)>=0){r.score+=20;r.flags.push("Extensão executável/script (."+ext+")")}
-if(parts.length>2&&DANGER.indexOf(ext)>=0&&/^(pdf|docx?|xlsx?|jpe?g|png|txt|mp4|zip)$/.test(parts[parts.length-2])){r.score+=50;r.flags.push("Dupla extensão enganosa detectada")}
+nome = input("Digite o nome do seu herói: ")
 
-try{
-var buf=await f.slice(0,2097152).arrayBuffer();var h=new Uint8Array(buf);
-if(h[0]===0x4D&&h[1]===0x5A&&EXE.indexOf(ext)<0){r.score+=55;r.flags.push("Cabeçalho PE (Executável Windows) oculto em extensão atípica")}
-if(h.length>256){
-var c=new Array(256).fill(0);for(var i=0;i<h.length;i++)c[h[i]]++;var e=0;
-for(var i=0;i<256;i++)if(c[i]){var p=c[i]/h.length;e-=p*Math.log2(p)}
-r.entropy=e.toFixed(2);
-if(e>7.4&&!["zip","7z","rar","gz","png","jpg","mp4","pdf"].includes(ext)){r.score+=25;r.flags.push("Entropia alta ("+r.entropy+"/8): arquivo possivelmente compactado ou criptografado")}
-}
-var txt=new TextDecoder("latin1").decode(h.subarray(0,1048576));
-PATS.forEach(function(p){if(p[0].test(txt)){r.score+=p[2];r.flags.push(p[1])}});
-if(f.size<=52428800&&crypto&&crypto.subtle){
-var d=await crypto.subtle.digest("SHA-256",await f.arrayBuffer());
-r.hash=Array.from(new Uint8Array(d)).map(function(b){return b.toString(16).padStart(2,"0")}).join("");
-}
-}catch(err){r.flags.push("Erro parcial na leitura interna do arquivo")}
+vida = 100
+vida_maxima = 100
+ataque = 15
+defesa = 5
+pocoes = 3
+moedas = 0
+nivel = 1
+experiencia = 0
 
-r.score=Math.min(100,r.score);
-r.verdict=r.score>=70?"bad":r.score>=30?"warn":"ok";
-return r;
-}
+print("\n================================")
+print("     A LENDA DA MASMORRA")
+print("================================")
 
-async function runScan(files){
-if(!files.length||scanning)return;scanning=true;var res=[];
-for(var i=0;i<files.length;i++){
-prog=Math.round(i/files.length*100);progTxt="Analisando "+(i+1)+" de "+files.length+": "+files[i].name;render();
-try{res.push(await analyze(files[i]))}catch(err){res.push({name:files[i].name,size:files[i].size,date:Date.now(),flags:["Falha ao processar arquivo"],score:0,verdict:"err",hash:""})}
-}
-scanning=false;prog=100;last={t:Date.now(),res:res};
-H=res.filter(function(r){return r.verdict!=="ok"}).map(function(r){return{name:r.name,verdict:r.verdict,score:r.score,t:r.date,hash:r.hash}}).concat(H).slice(0,150);
-save("nx_hist",H);save("nx_last",{t:last.t,n:res.length});
-var bads=res.filter(function(r){return r.verdict==="bad"||r.verdict==="warn"}).length;
-toast(bads?bads+" alerta(s) de segurança encontrado(s)":"Nenhum risco crítico detectado");tab=1;render();
-}
+print(f"\nBem-vindo, {nome}!")
+print("Sua aventura está começando...")
 
-$("#pick").addEventListener("change",function(e){var f=Array.from(e.target.files);e.target.value="";runScan(f)});
+time.sleep(1)
 
-/* ---------- Telas do Sistema ---------- */
-function vLabel(v){return{ok:'<span class="pill ok">Seguro</span>',warn:'<span class="pill warn">Suspeito</span>',bad:'<span class="pill bad">Malicioso</span>',err:'<span class="pill na">Erro</span>'}[v]}
-function ringSvg(col,pct){var R=70,C=2*Math.PI*R;return '<svg width="160" height="160" viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="var(--card2)" stroke-width="10"/><circle cx="80" cy="80" r="70" fill="none" stroke="'+col+'" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-pct/100)).toFixed(1)+'" style="transition:stroke-dashoffset .6s"/></svg>'}
+# =========================
+# SISTEMA DE MONSTROS
+# =========================
 
-function sDash(){
-var l=load("nx_last",null),thr=H.length,st,col,pct,sub;
-if(!l){st="Pendente";col="var(--mut)";pct=0;sub="Nenhuma varredura realizada"}
-else if(thr>0){st="Atenção";col="var(--warn)";pct=55;sub=thr+" ameaça(s) histórica(s)"}
-else{st="Protegido";col="var(--ok)";pct=100;sub="Sistema verificado"}
-return '<div class="card"><div class="ring">'+ringSvg(col,pct)+'<div class="t"><b style="color:'+col+'">'+st+'</b><span class="m">'+sub+'</span></div></div><button class="btn" id="go">INICIAR VARREDURA</button></div>'+
-'<div class="grid"><div class="card stat"><h3>Quarentena</h3><b>'+Q.length+'</b><span class="m">Itens isolados</span></div>'+
-'<div class="card stat"><h3>Alertas</h3><b>'+thr+'</b><span class="m">Registros totais</span></div></div>'+
-'<h3>Ferramentas Rápidas</h3><div class="grid"><button class="tool" data-t="1"><span>🛡️</span>Antivírus</button><button class="tool" data-t="2"><span>🧹</span>Limpeza</button><button class="tool" data-t="3"><span>🔒</span>Gerador de Senha</button><button class="tool" data-t="4"><span>⚙️</span>Ajustes</button></div>'}
+def criar_monstro():
+    monstros = [
+        ["Goblin", 30, 8, 15, 20],
+        ["Esqueleto", 45, 12, 20, 30],
+        ["Orc", 65, 15, 30, 40],
+        ["Lobo Sombrio", 55, 18, 25, 35]
+    ]
 
-function sAv(){
-var h='<h2>Motor Antivírus</h2><div class="note">Análise heurística avançada local baseada em entropia, assinaturas e análise de estrutura de arquivos. Os arquivos não saem do seu dispositivo.</div>';
-h+='<div class="card"><div id="drop-zone"><span style="font-size:32px;display:block;margin-bottom:8px">📂</span><b>Arraste arquivos aqui</b><p class="m" style="margin:6px 0">ou clique para selecionar</p><button class="btn s" id="sel">'+(scanning?"Analisando...":"Selecionar Arquivos")+'</button></div>';
-if(scanning)h+='<div class="bar"><i style="width:'+prog+'%"></i></div><p class="m" style="text-align:center">'+esc(progTxt)+'</p>';
-h+='</div>';
-
-if(last){
-h+='<div class="card"><h3>Relatório da Última Verificação</h3>';
-last.res.forEach(function(r,i){
-h+='<details><summary><span>'+esc(r.name)+'</span>'+vLabel(r.verdict)+'</summary><ul>'+
-'<li>Tamanho: '+fmtSize(r.size)+' | Score: '+r.score+'/100'+(r.entropy?' | Entropia: '+r.entropy:'')+'</li>'+
-(r.hash?'<li style="word-break:break-all">SHA-256: '+r.hash+'</li>':'')+
-(r.flags.length?r.flags.map(function(f){return"<li>"+esc(f)+"</li>"}).join(""):"<li>Nenhum comportamento anômalo detectado.</li>")+
-'</ul>'+(r.verdict!=="ok"?'<button class="btn s d" style="margin-top:8px" onclick="window.quarantineItem('+i+');">Isolar em Quarentena</button>':'')+'</details>';
-});
-h+='</div>';
-}
-
-if(Q.length){
-h+='<div class="card"><h3>Itens em Quarentena ('+Q.length+')</h3>';
-Q.forEach(function(x,i){h+='<div class="row"><span>'+esc(x.name)+'<br><span class="m">'+fmtDate(x.t)+'</span></span><button class="btn s" onclick="window.removeQ('+i+')">Excluir</button></div>'});
-h+='</div>';
-}
-
-h+='<div class="card"><h3>Histórico de Incidentes</h3>';
-if(!H.length)h+='<p class="m">Nenhum evento registrado.</p>';
-H.slice(0,15).forEach(function(x){h+='<div class="row"><span style="word-break:break-all">'+esc(x.name)+'<br><span class="m">'+fmtDate(x.t)+'</span></span>'+vLabel(x.verdict)+'</div>'});
-if(H.length)h+='<button class="btn s" id="clrh">Limpar Histórico</button>';
-return h+'</div>';
-}
-
-function sClean(){
-return '<h2>Limpeza & Armazenamento</h2><div class="note">Por restrições de segurança do navegador, a aplicação limpa dados locais salvos e o cache do aplicativo web.</div>'+
-'<div class="card"><button class="btn s" id="cc">Limpar Cache do App</button><p class="m" style="margin-top:6px">Remove dados temporários do navegador.</p>'+
-'<button class="btn s d" id="ca" style="color:#fff;margin-top:12px">Redefinir Aplicativo Completo</button><p class="m" style="margin-top:6px">Apaga histórico, quarentena e preferências.</p></div>';
-}
-
-/* Ferramenta útil nova: Gerador de Senhas Seguras */
-var passLen=16;
-function sPassGen(){
-return '<h2>Gerador de Senhas Seguras</h2><div class="card"><div class="row"><span>Comprimento: <b id="pl-val">'+passLen+'</b></span><input type="range" id="pl-range" min="8" max="32" value="'+passLen+'" style="accent-color:var(--ac)"></div>'+
-'<div class="row"><span>Gerar Senha</span><button class="btn" id="gen-pass" style="width:auto;padding:10px 20px">Gerar</button></div>'+
-'<div class="card2" style="background:var(--card2);padding:12px;border-radius:10px;margin-top:12px;word-break:break-all;font-family:monospace;font-size:15px;text-align:center" id="pass-out">Clique em Gerar</div></div>';
-}
-
-function sSet(){
-function sw(k,n,d){return '<div class="row"><span>'+n+'<br><span class="m">'+d+'</span></span><div class="sw'+(S[k]?" on":"")+'" data-k="'+k+'"></div></div>'}
-return '<h2>Configurações</h2><div class="card"><h3>Aparência</h3><div class="row"><span>Tema</span><select id="th"><option value="dark"'+(S.theme==="dark"?" selected":"")+'>Escuro</option><option value="light"'+(S.theme==="light"?" selected":"")+'>Claro</option><option value="auto"'+(S.theme==="auto"?" selected":"")+'>Automático</option></select></div>'+sw("anim","Animações fluidas","Ativa transições visuais")+'</div>'+
-'<div class="card"><h3>Notificações</h3>'+sw("notif","Alertas visuais (Toast)","Exibe avisos flutuantes na tela")+'</div>'+
-'<div class="card"><h3>Sobre</h3><p class="m">NEXUS SECURITY v2.0 - Desenvolvido para proteção e auditoria leve baseada em cliente.</p></div>'}
-
-var NAV=[["📊","Painel",sDash],["🛡️","Antivírus",sAv],["🧹","Limpeza",sClean],["🔒","Senhas",sPassGen],["⚙️","Ajustes",sSet]];
-
-function render(){
-var m=$("#view"),sc=m.scrollTop;
-m.innerHTML=NAV[tab][2]();m.scrollTop=sc;
-$("#nav").innerHTML=NAV.map(function(n,i){return '<button data-n="'+i+'" class="'+(i===tab?"on":"")+'"><span>'+n[0]+'</span>'+n[1]+'</button>'}).join("");
-bind();
-}
-
-window.quarantineItem=function(idx){
-if(!last||!last.res[idx])return;
-Q.push({name:last.res[idx].name,t:Date.now()});
-save("nx_quar",Q);
-toast("Arquivo isolado com sucesso");
-render();
-};
-
-window.removeQ=function(idx){
-Q.splice(idx,1);
-save("nx_quar",Q);
-toast("Item removido da quarentena");
-render();
-};
-
-function bind(){
-document.querySelectorAll("#nav button").forEach(function(b){b.onclick=function(){tab=+b.dataset.n;render()}});
-document.querySelectorAll("[data-t]").forEach(function(b){b.onclick=function(){tab=+b.dataset.t;render()}});
-if($("#go"))$("#go").onclick=function(){tab=1;render()};
-if($("#sel"))$("#sel").onclick=function(){if(!scanning)$("#pick").click()};
+    return random.choice(monstros).copy()
 
 
-var dz=$("#drop-zone");
-if(dz){
-dz.onclick=function(){if(!scanning)$("#pick").click()};
-dz.ondragover=function(e){e.preventDefault();dz.classList.add("dragover")};
-dz.ondragleave=function(){dz.classList.remove("dragover")};
-dz.ondrop=function(e){e.preventDefault();dz.classList.remove("dragover");if(e.dataTransfer.files.length)runScan(Array.from(e.dataTransfer.files))};
-}
+# =========================
+# SISTEMA DE EVOLUÇÃO
+# =========================
 
-if($("#clrh"))$("#clrh").onclick=function(){if(confirm("Deseja apagar todo o histórico?")){H=[];save("nx_hist",H);render()}};
-if($("#cc"))$("#cc").onclick=async function(){try{var k=await caches.keys();await Promise.all(k.map(function(x){return caches.delete(x)}));toast("Cache limpo com sucesso")}catch(e){toast("Operação indisponível")}};
-if($("#ca"))$("#ca").onclick=function(){if(confirm("Apagar todos os dados do aplicativo?")){localStorage.clear();H=[];Q=[];last=null;S={theme:"dark",notif:true,anim:true};applyTheme();toast("Aplicativo redefinido");render()}};
-if($("#th"))$("#th").onchange=function(e){S.theme=e.target.value;save("nx_set",S);applyTheme()};
-document.querySelectorAll(".sw").forEach(function(s){s.onclick=function(){var k=s.dataset.k;S[k]=!S[k];save("nx_set",S);applyTheme();render()}});
+def ganhar_experiencia():
+    global experiencia, nivel, vida, vida_maxima, ataque
 
-var pr=$("#pl-range");
-if(pr){
-pr.oninput=function(e){passLen=+e.target.value;$("#pl-val").textContent=passLen};
-}
-if($("#gen-pass")){$("#gen-pass").onclick=function(){
-var chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?";
-var p="";for(var i=0;i<passLen;i++)p+=chars.charAt(Math.floor(Math.random()*chars.length));
-$("#pass-out").textContent=p;
-navigator.clipboard&&navigator.clipboard.writeText(p);
-toast("Senha gerada e copiada!");
-}}
-}
+    experiencia += 30
 
-applyTheme();render();
-})();
-</script>
-</body>
-  </html>
+    print("\nVocê ganhou 30 de experiência!")
 
+    if experiencia >= nivel * 50:
+        experiencia = 0
+        nivel += 1
+        vida_maxima += 20
+        vida = vida_maxima
+        ataque += 5
+
+        print("\n★★ VOCÊ SUBIU DE NÍVEL! ★★")
+        print("Sua vida aumentou!")
+        print("Seu ataque ficou mais forte!")
+
+
+# =========================
+# SISTEMA DE COMBATE
+# =========================
+
+def batalha(monstro):
+
+    global vida, pocoes, moedas
+
+    nome_monstro = monstro[0]
+    hp_monstro = monstro[1]
+    dano_monstro = monstro[2]
+    recompensa = monstro[3]
+    xp = monstro[4]
+
+    print("\nUm", nome_monstro, "apareceu!")
+
+    while hp_monstro > 0 and vida > 0:
+
+        print("\n========== COMBATE ==========")
+        print(f"Herói: {nome}")
+        print(f"Vida: {vida}/{vida_maxima}")
+        print(f"{nome_monstro}: {hp_monstro} HP")
+        print("=============================")
+
+        print("1 - Atacar")
+        print("2 - Usar poção")
+        print("3 - Defender")
+        print("4 - Fugir")
+
+        escolha = input("\nEscolha sua ação: ")
+
+        if escolha == "1":
+
+            dano = random.randint(ataque - 5, ataque + 5)
+
+            hp_monstro -= dano
+
+            print(f"\nVocê causou {dano} de dano!")
+
+            if hp_monstro <= 0:
+                print(f"\nVocê derrotou o {nome_monstro}!")
+                moedas += recompensa
+                print(f"Você ganhou {recompensa} moedas!")
+
+                ganhar_experiencia()
+                return True
+
+        elif escolha == "2":
+
+            if pocoes > 0:
+
+                cura = 30
+                vida = min(vida + cura, vida_maxima)
+                pocoes -= 1
+
+                print("\nVocê recuperou 30 de vida!")
+                print("Poções restantes:", pocoes)
+
+            else:
+                print("\nVocê não possui poções!")
+
+        elif escolha == "3":
+
+            print("\nVocê levantou seu escudo!")
+
+            dano = max(1, dano_monstro // 2 - defesa)
+
+            vida -= dano
+
+            print(f"O monstro causou apenas {dano} de dano!")
+
+            continue
+
+        elif escolha == "4":
+
+            if random.random() < 0.5:
+                print("\nVocê conseguiu fugir!")
+                return True
+            else:
+                print("\nVocê não conseguiu fugir!")
+
+        else:
+            print("\nOpção inválida!")
+            continue
+
+        if hp_monstro > 0:
+
+            dano = max(1, dano_monstro - defesa)
+
+            vida -= dano
+
+            print(f"\nO {nome_monstro} atacou!")
+            print(f"Você recebeu {dano} de dano!")
+
+    return False
+
+
+# =========================
+# SISTEMA DE LOJA
+# =========================
+
+def loja():
+
+    global moedas, pocoes, ataque, defesa
+
+    while True:
+
+        print("\n========== LOJA ==========")
+        print("Moedas:", moedas)
+        print("1 - Comprar poção (20 moedas)")
+        print("2 - Melhorar ataque (50 moedas)")
+        print("3 - Melhorar defesa (40 moedas)")
+        print("4 - Sair da loja")
+
+        escolha = input("Escolha: ")
+
+        if escolha == "1":
+
+            if moedas >= 20:
+                moedas -= 20
+                pocoes += 1
+                print("Você comprou uma poção!")
+            else:
+                print("Moedas insuficientes!")
+
+        elif escolha == "2":
+
+            if moedas >= 50:
+                moedas -= 50
+                ataque += 5
+                print("Seu ataque aumentou!")
+            else:
+                print("Moedas insuficientes!")
+
+        elif escolha == "3":
+
+            if moedas >= 40:
+                moedas -= 40
+                defesa += 3
+                print("Sua defesa aumentou!")
+            else:
+                print("Moedas insuficientes!")
+
+        elif escolha == "4":
+            break
+
+        else:
+            print("Opção inválida!")
+
+
+# =========================
+# EXPLORAÇÃO DA MASMORRA
+# =========================
+
+andar = 1
+
+while vida > 0 and andar <= 5:
+
+    print("\n================================")
+    print(f"        ANDAR {andar}")
+    print("================================")
+
+    print("O que deseja fazer?")
+    print("1 - Explorar")
+    print("2 - Visitar loja")
+    print("3 - Ver atributos")
+    print("4 - Descansar")
+
+    escolha = input("Escolha: ")
+
+    if escolha == "1":
+
+        if andar == 5:
+
+            print("\nUM DRAGÃO ANCIÃO APARECEU!")
+
+            dragao = ["Dragão Ancião", 180, 25, 150, 100]
+
+            batalha(dragao)
+
+            if vida > 0:
+                print("\nVOCÊ DERROTOU O DRAGÃO!")
+                print("A masmorra foi libertada!")
+                break
+
+        else:
+
+            monstro = criar_monstro()
+            batalha(monstro)
+
+            if vida > 0:
+                andar += 1
+
+    elif escolha == "2":
+        loja()
+
+    elif escolha == "3":
+
+        print("\n===== ATRIBUTOS =====")
+        print("Herói:", nome)
+        print("Nível:", nivel)
+        print("Vida:", vida)
+        print("Ataque:", ataque)
+        print("Defesa:", defesa)
+        print("Poções:", pocoes)
+        print("Moedas:", moedas)
+        print("Experiência:", experiencia)
+
+    elif escolha == "4":
+
+        vida = min(vida + 20, vida_maxima)
+        print("\nVocê descansou e recuperou 20 de vida!")
+
+    else:
+        print("Opção inválida!")
+
+# =========================
+# FINAL DO JOGO
+# =========================
+
+if vida <= 0:
+
+    print("\nVocê foi derrotado!")
+    print("Fim de jogo.")
+
+elif andar > 5 or vida > 0:
+
+    print("\nPARABÉNS, HERÓI!")
+    print("Você completou sua aventura!")
