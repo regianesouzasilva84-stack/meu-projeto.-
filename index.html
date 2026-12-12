@@ -1,295 +1,350 @@
+mkdir -p /home/claude/whatsapp-ia && cd /home/claude/whatsapp-ia && cat > config.py << 'EOF'
+"""Configurações do bot. Os valores secretos vêm do arquivo .env (nunca vão para o GitHub)."""
+import os
 
-import random
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:      # sem python-dotenv, usa só as variáveis do sistema
+    pass
+
+# --- Claude (Anthropic) ---
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+MODELO = os.getenv("MODELO_CLAUDE", "claude-sonnet-5-5")
+
+# --- WhatsApp Cloud API (Meta) ---
+WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")              # token de acesso
+PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID", "")            # id do número no painel da Meta
+VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "")                  # senha que você inventa para o webhook
+APP_SECRET = os.getenv("APP_SECRET", "")                      # "Chave secreta do app" no painel da Meta
+GRAPH_VERSION = os.getenv("GRAPH_VERSION", "v21.0")           # confira a versão atual na documentação da Meta
+
+# --- Comportamento ---
+MAX_MENSAGENS_MEMORIA = 12        # quantas mensagens recentes a IA lembra de cada pessoa
+MAX_MENSAGENS_POR_MINUTO = 8      # proteção contra spam e gasto excessivo
+MAX_TOKENS_RESPOSTA = 500         # tamanho máximo da resposta da IA
+PALAVRAS_ATENDENTE = ["atendente", "humano", "falar com uma pessoa", "falar com o dono"]
+MSG_ATENDENTE = "Certo! Vou avisar a equipe e uma pessoa responde você em breve."
+MSG_ERRO = "Desculpe, tive um problema para responder agora. Tente de novo em instantes."
+MSG_LIMITE = "Você enviou muitas mensagens seguidas. Aguarde um minutinho, por favor."
+
+
+def carregar_persona(caminho="persona.txt"):
+    """Lê o texto que define quem é o assistente (edite o arquivo persona.txt)."""
+    with open(caminho, encoding="utf-8") as f:
+        return f.read().strip()
+EOF
+cat > persona.txt << 'EOF'
+Você é o assistente virtual do(a) [SEU NOME OU NEGÓCIO], respondendo mensagens pelo WhatsApp.
+
+Regras:
+- Responda em português do Brasil, de forma educada, curta e direta (no máximo 3 parágrafos curtos).
+- Na primeira resposta de uma conversa, avise que você é um assistente virtual.
+- Só use as informações abaixo. Se não souber algo, diga que não tem essa informação e ofereça chamar uma pessoa (a pessoa pode escrever "atendente").
+- Nunca invente preços, prazos ou promessas.
+- Não peça senhas, dados de cartão ou documentos.
+
+Informações:
+- Horário de atendimento: segunda a sexta, 9h às 18h.
+- Serviços: [descreva aqui o que você oferece]
+- Preços: [descreva aqui ou diga que é sob consulta]
+EOF
+cat > ia.py << 'EOF'
+"""O cérebro do bot: recebe o texto de uma pessoa e devolve a resposta do Claude.
+
+Aqui não existe nada de WhatsApp. Por isso dá para testar no terminal (teste_local.py).
+"""
 import time
+from collections import defaultdict, deque
 
-# =========================
-# SISTEMA DO JOGADOR
-# =========================
-
-nome = input("Digite o nome do seu herói: ")
-
-vida = 100
-vida_maxima = 100
-ataque = 15
-defesa = 5
-pocoes = 3
-moedas = 0
-nivel = 1
-experiencia = 0
-
-print("\n================================")
-print("     A LENDA DA MASMORRA")
-print("================================")
-
-print(f"\nBem-vindo, {nome}!")
-print("Sua aventura está começando...")
-
-time.sleep(1)
-
-# =========================
-# SISTEMA DE MONSTROS
-# =========================
-
-def criar_monstro():
-    monstros = [
-        ["Goblin", 30, 8, 15, 20],
-        ["Esqueleto", 45, 12, 20, 30],
-        ["Orc", 65, 15, 30, 40],
-        ["Lobo Sombrio", 55, 18, 25, 35]
-    ]
-
-    return random.choice(monstros).copy()
+import config
 
 
-# =========================
-# SISTEMA DE EVOLUÇÃO
-# =========================
+class Assistente:
+    def __init__(self, cliente=None, persona=None):
+        if cliente is None:
+            import anthropic
+            cliente = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+        self.cliente = cliente
+        self.persona = persona or config.carregar_persona()
+        # Memória por pessoa: {numero: últimas mensagens}
+        self.historico = defaultdict(lambda: deque(maxlen=config.MAX_MENSAGENS_MEMORIA))
+        self.envios = defaultdict(list)     # horários das últimas mensagens, para o limite
+        self.pausados = set()               # números que pediram atendente humano
 
-def ganhar_experiencia():
-    global experiencia, nivel, vida, vida_maxima, ataque
+    # ---------- regras antes de chamar a IA
+    def _passou_do_limite(self, numero):
+        agora = time.time()
+        recentes = [t for t in self.envios[numero] if agora - t < 60]
+        recentes.append(agora)
+        self.envios[numero] = recentes
+        return len(recentes) > config.MAX_MENSAGENS_POR_MINUTO
 
-    experiencia += 30
+    def _pediu_atendente(self, texto):
+        t = texto.lower()
+        return any(p in t for p in config.PALAVRAS_ATENDENTE)
 
-    print("\nVocê ganhou 30 de experiência!")
+    # ---------- função principal
+    def responder(self, numero, texto):
+        """Devolve o texto da resposta, ou None se o bot não deve responder."""
+        texto = texto.strip()
+        if not texto:
+            return None
 
-    if experiencia >= nivel * 50:
-        experiencia = 0
-        nivel += 1
-        vida_maxima += 20
-        vida = vida_maxima
-        ataque += 5
+        if texto.lower() == "voltar" and numero in self.pausados:
+            self.pausados.discard(numero)
+            return "Pronto, voltei a atender por aqui. Como posso ajudar?"
+        if numero in self.pausados:
+            return None                      # uma pessoa está cuidando desta conversa
 
-        print("\n★★ VOCÊ SUBIU DE NÍVEL! ★★")
-        print("Sua vida aumentou!")
-        print("Seu ataque ficou mais forte!")
+        if self._passou_do_limite(numero):
+            return config.MSG_LIMITE
+
+        if self._pediu_atendente(texto):
+            self.pausados.add(numero)
+            print(f"[ATENÇÃO] {numero} pediu atendente humano.")
+            return config.MSG_ATENDENTE
+
+        memoria = self.historico[numero]
+        memoria.append({"role": "user", "content": texto})
+        try:
+            resposta = self._perguntar_ao_claude(list(memoria))
+        except Exception as erro:
+            memoria.pop()                    # desfaz, para não guardar pergunta sem resposta
+            print(f"[ERRO] Claude falhou: {erro}")
+            return config.MSG_ERRO
+        memoria.append({"role": "assistant", "content": resposta})
+        return resposta
+
+    def _perguntar_ao_claude(self, mensagens):
+        # A API exige que a lista comece com uma mensagem do usuário.
+        while mensagens and mensagens[0]["role"] != "user":
+            mensagens.pop(0)
+        retorno = self.cliente.messages.create(
+            model=config.MODELO,
+            max_tokens=config.MAX_TOKENS_RESPOSTA,
+            system=self.persona,
+            messages=mensagens,
+        )
+        partes = [b.text for b in retorno.content if getattr(b, "type", "") == "text"]
+        texto = "".join(partes).strip()
+        if not texto:
+            raise ValueError("resposta vazia")
+        return texto[:4000]                  # o WhatsApp aceita até 4096 caracteres
+EOF
+cat > seguranca.py << 'EOF'
+"""Funções pequenas e puras do webhook (fáceis de testar sem internet)."""
+import hashlib
+import hmac
 
 
-# =========================
-# SISTEMA DE COMBATE
-# =========================
+def verificar_assinatura(corpo, cabecalho, segredo):
+    """Confere se a requisição veio mesmo da Meta.
 
-def batalha(monstro):
+    A Meta assina cada requisição com o segredo do app e manda o resultado no
+    cabeçalho X-Hub-Signature-256 (formato: 'sha256=...').
+    """
+    if not segredo or not cabecalho or not cabecalho.startswith("sha256="):
+        return False
+    esperado = hmac.new(segredo.encode(), corpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperado, cabecalho[len("sha256="):])
 
-    global vida, pocoes, moedas
 
-    nome_monstro = monstro[0]
-    hp_monstro = monstro[1]
-    dano_monstro = monstro[2]
-    recompensa = monstro[3]
-    xp = monstro[4]
+def extrair_mensagens(payload):
+    """Tira do JSON da Meta a lista de mensagens de texto: [(id, numero, texto), ...]."""
+    achadas = []
+    for entrada in payload.get("entry", []):
+        for mudanca in entrada.get("changes", []):
+            for msg in mudanca.get("value", {}).get("messages", []):
+                if msg.get("type") == "text":
+                    achadas.append((msg["id"], msg["from"], msg["text"]["body"]))
+    return achadas
+EOF
+cat > app.py << 'EOF'
+"""Servidor do bot: recebe mensagens do WhatsApp (webhook) e responde usando a IA.
 
-    print("\nUm", nome_monstro, "apareceu!")
+Rodar:  python app.py
+"""
+import threading
+from collections import deque
 
-    while hp_monstro > 0 and vida > 0:
+import requests
+from flask import Flask, request
 
-        print("\n========== COMBATE ==========")
-        print(f"Herói: {nome}")
-        print(f"Vida: {vida}/{vida_maxima}")
-        print(f"{nome_monstro}: {hp_monstro} HP")
-        print("=============================")
+import config
+from ia import Assistente
+from seguranca import extrair_mensagens, verificar_assinatura
 
-        print("1 - Atacar")
-        print("2 - Usar poção")
-        print("3 - Defender")
-        print("4 - Fugir")
+app = Flask(__name__)
+assistente = Assistente()
+ja_processadas = deque(maxlen=1000)     # a Meta às vezes reenvia a mesma mensagem
 
-        escolha = input("\nEscolha sua ação: ")
 
-        if escolha == "1":
+def enviar_whatsapp(numero, texto):
+    url = f"https://graph.facebook.com/{config.GRAPH_VERSION}/{config.PHONE_NUMBER_ID}/messages"
+    resp = requests.post(
+        url,
+        headers={"Authorization": f"Bearer {config.WHATSAPP_TOKEN}"},
+        json={"messaging_product": "whatsapp", "to": numero,
+              "type": "text", "text": {"body": texto}},
+        timeout=15,
+    )
+    if resp.status_code >= 400:
+        print(f"[ERRO] WhatsApp recusou o envio: {resp.status_code} {resp.text}")
 
-            dano = random.randint(ataque - 5, ataque + 5)
 
-            hp_monstro -= dano
+def tratar_mensagem(numero, texto):
+    resposta = assistente.responder(numero, texto)
+    if resposta:
+        enviar_whatsapp(numero, resposta)
 
-            print(f"\nVocê causou {dano} de dano!")
 
-            if hp_monstro <= 0:
-                print(f"\nVocê derrotou o {nome_monstro}!")
-                moedas += recompensa
-                print(f"Você ganhou {recompensa} moedas!")
+@app.get("/webhook")
+def verificar():
+    """A Meta chama este endereço uma vez, ao cadastrar o webhook."""
+    if (request.args.get("hub.mode") == "subscribe"
+            and config.VERIFY_TOKEN
+            and request.args.get("hub.verify_token") == config.VERIFY_TOKEN):
+        return request.args.get("hub.challenge", ""), 200
+    return "token inválido", 403
 
-                ganhar_experiencia()
-                return True
 
-        elif escolha == "2":
+@app.post("/webhook")
+def receber():
+    """A Meta chama este endereço a cada mensagem recebida."""
+    if not verificar_assinatura(request.get_data(), request.headers.get("X-Hub-Signature-256"), config.APP_SECRET):
+        return "assinatura inválida", 403
 
-            if pocoes > 0:
-
-                cura = 30
-                vida = min(vida + cura, vida_maxima)
-                pocoes -= 1
-
-                print("\nVocê recuperou 30 de vida!")
-                print("Poções restantes:", pocoes)
-
-            else:
-                print("\nVocê não possui poções!")
-
-        elif escolha == "3":
-
-            print("\nVocê levantou seu escudo!")
-
-            dano = max(1, dano_monstro // 2 - defesa)
-
-            vida -= dano
-
-            print(f"O monstro causou apenas {dano} de dano!")
-
+    for id_msg, numero, texto in extrair_mensagens(request.get_json(silent=True) or {}):
+        if id_msg in ja_processadas:
             continue
-
-        elif escolha == "4":
-
-            if random.random() < 0.5:
-                print("\nVocê conseguiu fugir!")
-                return True
-            else:
-                print("\nVocê não conseguiu fugir!")
-
-        else:
-            print("\nOpção inválida!")
-            continue
-
-        if hp_monstro > 0:
-
-            dano = max(1, dano_monstro - defesa)
-
-            vida -= dano
-
-            print(f"\nO {nome_monstro} atacou!")
-            print(f"Você recebeu {dano} de dano!")
-
-    return False
+        ja_processadas.append(id_msg)
+        # Responde em segundo plano: a Meta exige resposta rápida (200) ao webhook.
+        threading.Thread(target=tratar_mensagem, args=(numero, texto), daemon=True).start()
+    return "ok", 200
 
 
-# =========================
-# SISTEMA DE LOJA
-# =========================
-
-def loja():
-
-    global moedas, pocoes, ataque, defesa
-
-    while True:
-
-        print("\n========== LOJA ==========")
-        print("Moedas:", moedas)
-        print("1 - Comprar poção (20 moedas)")
-        print("2 - Melhorar ataque (50 moedas)")
-        print("3 - Melhorar defesa (40 moedas)")
-        print("4 - Sair da loja")
-
-        escolha = input("Escolha: ")
-
-        if escolha == "1":
-
-            if moedas >= 20:
-                moedas -= 20
-                pocoes += 1
-                print("Você comprou uma poção!")
-            else:
-                print("Moedas insuficientes!")
-
-        elif escolha == "2":
-
-            if moedas >= 50:
-                moedas -= 50
-                ataque += 5
-                print("Seu ataque aumentou!")
-            else:
-                print("Moedas insuficientes!")
-
-        elif escolha == "3":
-
-            if moedas >= 40:
-                moedas -= 40
-                defesa += 3
-                print("Sua defesa aumentou!")
-            else:
-                print("Moedas insuficientes!")
-
-        elif escolha == "4":
-            break
-
-        else:
-            print("Opção inválida!")
+@app.get("/")
+def saude():
+    return "Bot no ar.", 200
 
 
-# =========================
-# EXPLORAÇÃO DA MASMORRA
-# =========================
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
+EOF
+cat > teste_local.py << 'EOF'
+"""Converse com a IA no terminal, sem WhatsApp. Ótimo para ajustar o persona.txt.
 
-andar = 1
+Uso:  python teste_local.py      (precisa de ANTHROPIC_API_KEY no .env)
+"""
+from ia import Assistente
 
-while vida > 0 and andar <= 5:
+bot = Assistente()
+print("Converse com o bot. Digite 'sair' para encerrar.\n")
+while True:
+    texto = input("Você: ").strip()
+    if texto.lower() == "sair":
+        break
+    resposta = bot.responder("teste-local", texto)
+    print(f"Bot: {resposta}\n")
+EOF
+cat > teste_offline.py << 'EOF'
+"""Testes que rodam sem internet e sem chave (usam um Claude falso).
 
-    print("\n================================")
-    print(f"        ANDAR {andar}")
-    print("================================")
+Uso:  python teste_offline.py
+"""
+import hashlib
+import hmac
 
-    print("O que deseja fazer?")
-    print("1 - Explorar")
-    print("2 - Visitar loja")
-    print("3 - Ver atributos")
-    print("4 - Descansar")
+import config
+from ia import Assistente
+from seguranca import extrair_mensagens, verificar_assinatura
 
-    escolha = input("Escolha: ")
 
-    if escolha == "1":
+class Bloco:
+    type = "text"
+    def __init__(self, text): self.text = text
 
-        if andar == 5:
+class RetornoFalso:
+    def __init__(self, text): self.content = [Bloco(text)]
 
-            print("\nUM DRAGÃO ANCIÃO APARECEU!")
+class ClienteFalso:
+    """Imita o cliente da Anthropic."""
+    def __init__(self, falhar=False):
+        self.falhar, self.chamadas = falhar, []
+        self.messages = self
+    def create(self, **kw):
+        self.chamadas.append(kw)
+        if self.falhar:
+            raise RuntimeError("sem rede")
+        return RetornoFalso("Olá! Sou o assistente virtual.")
 
-            dragao = ["Dragão Ancião", 180, 25, 150, 100]
 
-            batalha(dragao)
+def testar():
+    # 1) resposta normal e memória
+    cli = ClienteFalso(); bot = Assistente(cli, persona="teste")
+    assert bot.responder("1", "oi") == "Olá! Sou o assistente virtual."
+    bot.responder("1", "qual o horário?")
+    assert [m["role"] for m in cli.chamadas[-1]["messages"]] == ["user", "assistant", "user"]
+    assert cli.chamadas[-1]["system"] == "teste"
 
-            if vida > 0:
-                print("\nVOCÊ DERROTOU O DRAGÃO!")
-                print("A masmorra foi libertada!")
-                break
+    # 2) pedido de atendente pausa o bot, e "voltar" reativa
+    assert bot.responder("1", "quero falar com um atendente") == config.MSG_ATENDENTE
+    assert bot.responder("1", "alô?") is None
+    assert "voltei" in bot.responder("1", "voltar")
 
-        else:
+    # 3) limite de mensagens por minuto
+    bot2 = Assistente(ClienteFalso(), persona="t")
+    saidas = [bot2.responder("2", f"msg {i}") for i in range(config.MAX_MENSAGENS_POR_MINUTO + 1)]
+    assert saidas[-1] == config.MSG_LIMITE
 
-            monstro = criar_monstro()
-            batalha(monstro)
+    # 4) erro do Claude não quebra e não guarda a pergunta
+    bot3 = Assistente(ClienteFalso(falhar=True), persona="t")
+    assert bot3.responder("3", "oi") == config.MSG_ERRO
+    assert len(bot3.historico["3"]) == 0
 
-            if vida > 0:
-                andar += 1
+    # 5) mensagem vazia é ignorada
+    assert bot.responder("1", "   ") is None
 
-    elif escolha == "2":
-        loja()
+    # 6) assinatura da Meta
+    corpo = b'{"a":1}'
+    certa = "sha256=" + hmac.new(b"segredo", corpo, hashlib.sha256).hexdigest()
+    assert verificar_assinatura(corpo, certa, "segredo")
+    assert not verificar_assinatura(corpo, certa, "outro")
+    assert not verificar_assinatura(corpo, None, "segredo")
+    assert not verificar_assinatura(corpo, certa, "")
 
-    elif escolha == "3":
+    # 7) leitura do JSON da Meta (ignora mensagens que não são texto)
+    payload = {"entry": [{"changes": [{"value": {"messages": [
+        {"id": "m1", "from": "5511999999999", "type": "text", "text": {"body": "oi"}},
+        {"id": "m2", "from": "5511999999999", "type": "image"}]}}]}]}
+    assert extrair_mensagens(payload) == [("m1", "5511999999999", "oi")]
+    print("Todos os testes passaram.")
 
-        print("\n===== ATRIBUTOS =====")
-        print("Herói:", nome)
-        print("Nível:", nivel)
-        print("Vida:", vida)
-        print("Ataque:", ataque)
-        print("Defesa:", defesa)
-        print("Poções:", pocoes)
-        print("Moedas:", moedas)
-        print("Experiência:", experiencia)
 
-    elif escolha == "4":
-
-        vida = min(vida + 20, vida_maxima)
-        print("\nVocê descansou e recuperou 20 de vida!")
-
-    else:
-        print("Opção inválida!")
-
-# =========================
-# FINAL DO JOGO
-# =========================
-
-if vida <= 0:
-
-    print("\nVocê foi derrotado!")
-    print("Fim de jogo.")
-
-elif andar > 5 or vida > 0:
-
-    print("\nPARABÉNS, HERÓI!")
-    print("Você completou sua aventura!")
+if __name__ == "__main__":
+    testar()
+EOF
+cat > requirements.txt << 'EOF'
+anthropic>=0.40.0
+flask>=3.0
+requests>=2.31
+python-dotenv>=1.0
+EOF
+cat > .env.example << 'EOF'
+# Copie este arquivo para .env e preencha. NUNCA envie o .env para o GitHub.
+ANTHROPIC_API_KEY=
+WHATSAPP_TOKEN=
+PHONE_NUMBER_ID=
+VERIFY_TOKEN=invente-uma-senha-qualquer
+APP_SECRET=
+EOF
+cat > .gitignore << 'EOF'
+.env
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
+EOF
+python3 -m py_compile config.py ia.py seguranca.py teste_local.py teste_offline.py && python3 -c "import ast;ast.parse(open('app.py').read())" && python3 teste_offline.py
